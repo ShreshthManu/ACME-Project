@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .header {
+            background-color: #343a40;
+            padding: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .header h2 { color: #fff; margin: 0; }
+        .header button { margin-left: 10px; margin-top: 5px; }
+        .summary-card {
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            text-align: center;
+            background-color: #fff;
+        }
+        .summary-card h3 { font-size: 2rem; margin: 0; }
+        .summary-card p { margin: 0; font-weight: bold; color: #555; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>Customer Dashboard</h2>
+        <div>
+            <button class="btn btn-light btn-sm" onclick="location.href='customer-view.html'">View Products</button>
+            <button class="btn btn-light btn-sm" onclick="location.href='cart-view.html'">View Cart</button>
+            <button class="btn btn-light btn-sm" onclick="location.href='track-order.html'">Track Orders</button>
+            <button class="btn btn-danger btn-sm" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="container mt-5">
+        <h4>Welcome, <span id="usernameDisplay"></span>!</h4>
+        <div class="row mt-4" id="summaryContainer">
+            <div class="col-md-6 mb-3">
+                <div class="summary-card">
+                    <h3 id="orderCount">0</h3>
+                    <p>Total Orders</p>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="summary-card">
+                    <h3 id="cartCount">0</h3>
+                    <p>Items in Cart</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = sessionStorage.getItem("token");
+        if (!token) { alert("Please login first!"); location.href="./login.html"; }
+        const payload = JSON.parse(atob(token.split(".")[1]));
+        document.getElementById("usernameDisplay").innerText = payload.username;
+
+        function logout() {
+            sessionStorage.removeItem("token");
+            location.href="./login.html";
+        }
+
+        // ------------------- FETCH DASHBOARD SUMMARY -------------------
+        async function loadSummary() {
+            try {
+                // Fetch number of orders
+                const orderRes = await fetch("http://localhost:3000/customer/order/track", {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                const orderData = await orderRes.json();
+                const orderCount = orderData.data ? orderData.data.length : 0;
+                document.getElementById("orderCount").innerText = orderCount;
+
+                // Fetch items in cart
+                const cartRes = await fetch("http://localhost:3000/customer/cart/view", {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                const cartData = await cartRes.json();
+                const cartCount = cartData.data ? cartData.data.reduce((sum, item) => sum + item.quantity, 0) : 0;
+                document.getElementById("cartCount").innerText = cartCount;
+
+            } catch (err) {
+                console.error("Error fetching dashboard summary:", err);
+            }
+        }
+
+        loadSummary();
+    </script>
+</body>
+</html>

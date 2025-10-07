@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Product</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .edit-container {
+            max-width: 500px;
+            margin: 50px auto;
+        }
+
+        img.preview {
+            max-width: 100%;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container edit-container">
+        <h2 class="text-center mb-4">Edit Product</h2>
+
+        <form id="editForm" class="p-4 shadow rounded bg-light" enctype="multipart/form-data"
+            onsubmit="event.preventDefault(); updateProduct();">
+            <div class="mb-3">
+                <label for="name" class="form-label">Product Name</label>
+                <input type="text" class="form-control" id="name" placeholder="Enter product name" required>
+            </div>
+
+            <div class="mb-3">
+                <label for="price" class="form-label">Product Price</label>
+                <input type="number" class="form-control" id="price" placeholder="Enter product price" required>
+            </div>
+
+            <div class="mb-3">
+                <label for="detail" class="form-label">Product Detail</label>
+                <textarea class="form-control" id="detail" rows="4" placeholder="Enter product detail"
+                    required></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label for="image" class="form-label">Upload New Image (optional)</label>
+                <input type="file" class="form-control" id="image" accept=".jpg,.png,.jpeg">
+                <div class="form-text text-muted">Leave blank to keep existing image.</div>
+                <img id="currentImage" class="preview" alt="Current Product Image">
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Update Product</button>
+        </form>
+
+        <div id="message" class="mt-3 text-center"></div>
+    </div>
+
+    <script>
+        // 1️⃣ Validate login
+        const token = sessionStorage.getItem("token");
+        if (!token) {
+            alert("Please login first!");
+            location.href = "./login.html";
+        }
+
+        // 2️⃣ Get PID from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const pid = urlParams.get("pid");
+        if (!pid) {
+            alert("Invalid product ID");
+            location.href = "./view-upload.html";
+        }
+
+        const messageDiv = document.getElementById("message");
+
+        // 3️⃣ Fetch existing product details
+        async function fetchProduct() {
+            try {
+                const response = await fetch(`http://localhost:3000/product/view/${pid}`, {
+                    method: "GET",
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                const data = await response.json();
+
+                if (response.ok && data) {
+                    const product = data.data[0];
+                    document.getElementById("name").value = product.name;
+                    document.getElementById("price").value = product.price;
+                    document.getElementById("detail").value = product.detail;
+
+                    if (product.image) {
+                        document.getElementById("currentImage").src = `http://localhost:3000${product.image}`;
+                    } else {
+                        document.getElementById("currentImage").style.display = "none";
+                    }
+
+                } else {
+                    alert("Failed to load product data.");
+                    location.href = "./view-upload.html";
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Error fetching product data.");
+                location.href = "./view-upload.html";
+            }
+        }
+
+        fetchProduct();
+
+        // 4️⃣ Update product (with optional new image)
+        async function updateProduct() {
+            const name = document.getElementById("name").value.trim();
+            const price = document.getElementById("price").value.trim();
+            const detail = document.getElementById("detail").value.trim();
+            const image = document.getElementById("image").files[0];
+
+            const formData = new FormData();
+            formData.append("name", name);
+            formData.append("price", price);
+            formData.append("detail", detail);
+            if (image) {
+                formData.append("image", image);
+            }
+
+            try {
+                const response = await fetch(`http://localhost:3000/product/edit/${pid}`, {
+                    method: "PUT",
+                    headers: { "Authorization": `Bearer ${token}` },
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    alert(data.message)
+                    setTimeout(() => {
+                        location.href = "./view-upload.html";
+                    }, 1000);
+                } else {
+                    alert(data.message)
+                    location.href = "./view-upload.html";
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Error updating product");
+                location.href = "./view-upload.html";
+            }
+        }
+    </script>
+</body>
+
+</html>

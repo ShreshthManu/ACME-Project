@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .header {
+            background-color: #343a40;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+
+        .header h2 {
+            color: #fff;
+            margin: 0;
+        }
+
+        .header button {
+            margin-left: 10px;
+            margin-top: 5px;
+        }
+
+        .product-card {
+            margin-bottom: 20px;
+        }
+
+        /* Fix for product images */
+        .product-card img.product-img {
+            max-width: 100%;
+            /* Don't exceed card width */
+            height: 200px;
+            /* Fixed height for all images */
+            object-fit: cover;
+            /* Crop/scale images nicely */
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+    </style>
+
+</head>
+
+<body>
+    <div class="header">
+        <h2>Cart</h2>
+        <div>
+            <button class="btn btn-light btn-sm" onclick="location.href='customer-menu.html'">Dashboard</button>
+            <button class="btn btn-light btn-sm" onclick="location.href='customer-view.html'">View Products</button>
+            <button class="btn btn-light btn-sm" onclick="location.href='track-order.html'">Track Orders</button>
+            <button class="btn btn-danger btn-sm" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="container mt-4" id="cartContainer">
+        <h4>Loading cart...</h4>
+    </div>
+
+    <script>
+        const token = sessionStorage.getItem("token");
+        if (!token) {
+            alert("Please login first!");
+            location.href = "./login.html";
+        }
+
+        async function loadCart() {
+            const container = document.getElementById("cartContainer");
+            try {
+                const res = await fetch("http://localhost:3000/customer/cart/view", {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                const data = await res.json();
+
+                if (data.error || !data.data.length) {
+                    container.innerHTML = "<p>Your cart is empty.</p>";
+                    return;
+                }
+
+                let total = 0;
+                let html = '<div class="row">';
+                data.data.forEach(item => {
+                    total += item.price * item.quantity;
+                    html += `
+                        <div class="col-md-4 product-card">
+                            <div class="card h-100 shadow-sm">
+                                <div class="card-body text-center">
+                                    <h5 class="card-title text-primary">${item.name}</h5>
+                                    <img src="${item.image ? `http://localhost:3000${item.image}` : 'https://via.placeholder.com/300x200'}" 
+                                        alt="${item.name}" class="product-img">
+                                    <p class="card-text mb-1"><strong>Price:</strong> ₹${item.price}</p>
+                                    <p class="card-text mb-2"><strong>Quantity:</strong> ${item.quantity}</p>
+                                    <button class="btn btn-danger btn-sm" onclick="removeItem(${item.cart_id})">Remove</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                html += `
+                    <div class="mt-4 text-center">
+                        <h5>Total: ₹${total}</h5>
+                        <button class="btn btn-success mt-2" onclick="placeOrder(${total})">Place COD Order</button>
+                    </div>
+                `;
+                container.innerHTML = html;
+
+            } catch (err) {
+                console.error(err);
+                container.innerHTML = "<p class='text-danger'>Error loading cart.</p>";
+            }
+        }
+
+        async function removeItem(cart_id) {
+            try {
+                const res = await fetch(`http://localhost:3000/customer/cart/remove/${cart_id}`, {
+                    method: "DELETE",
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                const data = await res.json();
+                alert(data.message);
+                loadCart();
+            } catch (err) {
+                console.error(err);
+                alert("Error removing item.");
+            }
+        }
+
+        async function placeOrder(total) {
+            if (!confirm(`Your total order amount is ₹${total}. Place order?`)) return;
+            try {
+                const res = await fetch("http://localhost:3000/customer/order/place", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                const data = await res.json();
+                alert(data.message);
+                loadCart();
+            } catch (err) {
+                console.error(err);
+                alert("Error placing order.");
+            }
+        }
+
+        function logout() {
+            sessionStorage.removeItem("token");
+            location.href = "./login.html";
+        }
+
+        loadCart();
+    </script>
+</body>
+
+</html>
